@@ -1,0 +1,1652 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CRISP-ML: CNN en MNIST y Fashion MNIST</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Source+Code+Pro:wght@400;600&family=Lato:wght@300;400;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #f5f3ee;
+    --surface: #ffffff;
+    --surface2: #f0ede6;
+    --accent: #1a3a5c;
+    --accent2: #c0392b;
+    --accent3: #2980b9;
+    --gold: #d4a017;
+    --text: #1c1c1c;
+    --text-muted: #5a5a5a;
+    --border: #ddd8cc;
+    --mnist-color: #2980b9;
+    --fashion-color: #e67e22;
+    --code-bg: #1e2430;
+    --code-text: #abb2bf;
+    --code-keyword: #c678dd;
+    --code-string: #98c379;
+    --code-comment: #5c6370;
+    --code-func: #61afef;
+    --code-number: #d19a66;
+    --radius: 12px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Lato', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* ── NAV ── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    background: rgba(255,255,255,0.95);
+    backdrop-filter: blur(10px);
+    border-bottom: 2px solid var(--accent);
+    z-index: 1000;
+    padding: 0 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 60px;
+  }
+  .nav-brand {
+    font-family: 'Playfair Display', serif;
+    font-weight: 700;
+    font-size: 1.1rem;
+    color: var(--accent);
+    letter-spacing: 0.5px;
+  }
+  .nav-links {
+    display: flex;
+    gap: 1.5rem;
+    list-style: none;
+  }
+  .nav-links a {
+    text-decoration: none;
+    color: var(--text-muted);
+    font-size: 0.85rem;
+    font-weight: 700;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--accent); }
+
+  /* ── HERO ── */
+  .hero {
+    min-height: 100vh;
+    background: var(--accent);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    text-align: center;
+    padding: 100px 2rem 4rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: repeating-linear-gradient(
+      45deg,
+      transparent,
+      transparent 40px,
+      rgba(255,255,255,0.03) 40px,
+      rgba(255,255,255,0.03) 80px
+    );
+  }
+  .hero-badge {
+    display: inline-block;
+    background: var(--gold);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    padding: 6px 18px;
+    border-radius: 40px;
+    margin-bottom: 1.5rem;
+    animation: fadeDown 0.6s ease both;
+  }
+  .hero h1 {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(2.5rem, 6vw, 5rem);
+    color: #fff;
+    line-height: 1.15;
+    max-width: 900px;
+    animation: fadeDown 0.7s ease 0.1s both;
+  }
+  .hero h1 span { color: var(--gold); }
+  .hero p {
+    color: rgba(255,255,255,0.75);
+    font-size: 1.15rem;
+    max-width: 650px;
+    margin: 1.5rem auto 2.5rem;
+    font-weight: 300;
+    animation: fadeDown 0.7s ease 0.2s both;
+  }
+  .hero-meta {
+    display: flex;
+    gap: 2rem;
+    flex-wrap: wrap;
+    justify-content: center;
+    animation: fadeDown 0.7s ease 0.3s both;
+  }
+  .hero-meta-item {
+    text-align: center;
+    color: rgba(255,255,255,0.9);
+  }
+  .hero-meta-item .val {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 900;
+    display: block;
+    color: var(--gold);
+  }
+  .hero-meta-item .lbl {
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    opacity: 0.7;
+  }
+  .scroll-hint {
+    position: absolute;
+    bottom: 2rem;
+    left: 50%;
+    transform: translateX(-50%);
+    color: rgba(255,255,255,0.5);
+    font-size: 0.75rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    animation: bounce 2s infinite;
+  }
+  .scroll-hint::after {
+    content: '↓';
+    display: block;
+    text-align: center;
+    font-size: 1.2rem;
+  }
+
+  /* ── LAYOUT ── */
+  .container {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 0 2rem;
+  }
+  section {
+    padding: 80px 0;
+  }
+  .section-label {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin-bottom: 0.5rem;
+  }
+  .section-title {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(1.8rem, 3vw, 2.8rem);
+    color: var(--accent);
+    line-height: 1.2;
+    margin-bottom: 1rem;
+  }
+  .section-desc {
+    color: var(--text-muted);
+    font-size: 1.05rem;
+    max-width: 650px;
+    margin-bottom: 3rem;
+    font-weight: 300;
+  }
+
+  /* ── CRISP STEPS ── */
+  .crisp-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: 1.5rem;
+  }
+  .crisp-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 2rem;
+    border-left: 4px solid var(--accent);
+    box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+    transition: transform 0.2s, box-shadow 0.2s;
+    cursor: default;
+  }
+  .crisp-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 8px 32px rgba(0,0,0,0.1);
+  }
+  .crisp-card:nth-child(2) { border-color: var(--accent3); }
+  .crisp-card:nth-child(3) { border-color: var(--gold); }
+  .crisp-card:nth-child(4) { border-color: #27ae60; }
+  .crisp-card:nth-child(5) { border-color: var(--accent2); }
+  .crisp-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 3rem;
+    font-weight: 900;
+    color: var(--surface2);
+    line-height: 1;
+    margin-bottom: 0.5rem;
+  }
+  .crisp-card h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.2rem;
+    color: var(--accent);
+    margin-bottom: 0.75rem;
+  }
+  .crisp-card p { color: var(--text-muted); font-size: 0.95rem; }
+  .crisp-card ul {
+    margin-top: 0.75rem;
+    padding-left: 1.2rem;
+  }
+  .crisp-card ul li {
+    color: var(--text-muted);
+    font-size: 0.9rem;
+    margin-bottom: 0.3rem;
+  }
+
+  /* ── DATASET COMPARE ── */
+  .dataset-compare {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+  }
+  @media(max-width:700px){ .dataset-compare { grid-template-columns: 1fr; } }
+  .dataset-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.07);
+  }
+  .dataset-header {
+    padding: 1.5rem 2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .dataset-header.mnist { background: var(--mnist-color); }
+  .dataset-header.fashion { background: var(--fashion-color); }
+  .dataset-icon {
+    width: 48px; height: 48px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.2);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+  }
+  .dataset-header h3 {
+    color: #fff;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.3rem;
+  }
+  .dataset-header p {
+    color: rgba(255,255,255,0.8);
+    font-size: 0.85rem;
+  }
+  .dataset-body { padding: 1.5rem 2rem; }
+  .dataset-stat {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0.6rem 0;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.9rem;
+  }
+  .dataset-stat:last-child { border-bottom: none; }
+  .dataset-stat .key { color: var(--text-muted); }
+  .dataset-stat .val { font-weight: 700; color: var(--accent); }
+  .dataset-classes {
+    margin-top: 1rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .class-tag {
+    background: var(--surface2);
+    border-radius: 20px;
+    padding: 3px 10px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: var(--text-muted);
+  }
+
+  /* ── DIGIT GRID (pixel art) ── */
+  .pixel-section {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 2rem;
+    margin-top: 2rem;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+  }
+  .pixel-section h3 {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    margin-bottom: 1rem;
+    color: var(--accent);
+  }
+  .pixel-tabs {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+  }
+  .pixel-tab {
+    padding: 6px 18px;
+    border-radius: 30px;
+    border: 2px solid var(--border);
+    background: transparent;
+    cursor: pointer;
+    font-size: 0.85rem;
+    font-weight: 700;
+    font-family: 'Lato', sans-serif;
+    transition: all 0.2s;
+    color: var(--text-muted);
+  }
+  .pixel-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .pixel-grid-wrap { display: none; }
+  .pixel-grid-wrap.active { display: block; }
+  .pixel-row {
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .digit-canvas-wrap {
+    text-align: center;
+  }
+  .digit-canvas-wrap span {
+    display: block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin-top: 4px;
+  }
+  canvas.digit { image-rendering: pixelated; border-radius: 6px; }
+
+  /* ── ARCHITECTURE ── */
+  .arch-wrap {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 2.5rem;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+    overflow-x: auto;
+  }
+  .arch-flow {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    min-width: 700px;
+  }
+  .arch-layer {
+    flex: 1;
+    text-align: center;
+    position: relative;
+  }
+  .arch-block {
+    padding: 1rem 0.5rem;
+    border-radius: 8px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    margin: 0 auto;
+    max-width: 100px;
+    color: #fff;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    transition: transform 0.2s;
+    cursor: default;
+  }
+  .arch-block:hover { transform: scale(1.05); }
+  .arch-block.input { background: #546e7a; }
+  .arch-block.conv { background: var(--accent3); }
+  .arch-block.pool { background: #16a085; }
+  .arch-block.flatten { background: var(--gold); }
+  .arch-block.dense { background: #8e44ad; }
+  .arch-block.output { background: var(--accent2); }
+  .arch-label {
+    font-size: 0.65rem;
+    color: var(--text-muted);
+    margin-top: 0.4rem;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+  }
+  .arch-arrow {
+    font-size: 1.2rem;
+    color: var(--border);
+    flex-shrink: 0;
+    margin: 0 0.2rem;
+    padding-bottom: 1rem;
+  }
+  .arch-params-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 2rem;
+    font-size: 0.88rem;
+  }
+  .arch-params-table th {
+    background: var(--accent);
+    color: #fff;
+    padding: 0.6rem 1rem;
+    text-align: left;
+    font-weight: 700;
+    font-size: 0.8rem;
+    letter-spacing: 0.5px;
+  }
+  .arch-params-table td {
+    padding: 0.55rem 1rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .arch-params-table tr:last-child td { border-bottom: none; }
+  .arch-params-table tr:nth-child(even) td { background: var(--surface2); }
+  .params-badge {
+    font-family: 'Source Code Pro', monospace;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--accent3);
+  }
+
+  /* ── CODE BLOCK ── */
+  .code-block {
+    background: var(--code-bg);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    font-family: 'Source Code Pro', monospace;
+    font-size: 0.82rem;
+    line-height: 1.65;
+    overflow-x: auto;
+    position: relative;
+    margin: 1rem 0;
+  }
+  .code-block .lang-tag {
+    position: absolute;
+    top: 0.6rem;
+    right: 1rem;
+    font-size: 0.65rem;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    color: rgba(255,255,255,0.3);
+    font-family: 'Lato', sans-serif;
+  }
+  .kw { color: var(--code-keyword); }
+  .fn { color: var(--code-func); }
+  .st { color: var(--code-string); }
+  .cm { color: var(--code-comment); font-style: italic; }
+  .nm { color: var(--code-number); }
+  .tx { color: var(--code-text); }
+
+  /* ── CHARTS ── */
+  .charts-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+  }
+  @media(max-width:700px){ .charts-grid { grid-template-columns: 1fr; } }
+  .chart-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+  }
+  .chart-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.05rem;
+    color: var(--accent);
+    margin-bottom: 0.25rem;
+  }
+  .chart-sub {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+  }
+  canvas.chart { width: 100% !important; }
+
+  /* ── RESULTS ── */
+  .results-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 2rem;
+    margin-bottom: 2rem;
+  }
+  @media(max-width:700px){ .results-grid { grid-template-columns: 1fr; } }
+  .result-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 2rem;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .result-card::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 4px;
+  }
+  .result-card.mnist::before { background: var(--mnist-color); }
+  .result-card.fashion::before { background: var(--fashion-color); }
+  .result-dataset {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    margin-bottom: 0.5rem;
+  }
+  .result-accuracy {
+    font-family: 'Playfair Display', serif;
+    font-size: 3.5rem;
+    font-weight: 900;
+    line-height: 1;
+    margin-bottom: 0.25rem;
+  }
+  .result-card.mnist .result-accuracy { color: var(--mnist-color); }
+  .result-card.fashion .result-accuracy { color: var(--fashion-color); }
+  .result-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 700; letter-spacing: 1px; }
+  .result-divider { width: 40px; height: 2px; background: var(--border); margin: 1rem auto; }
+  .result-loss { font-size: 1.5rem; font-weight: 700; color: var(--text); }
+  .result-loss-label { font-size: 0.75rem; color: var(--text-muted); }
+  .result-bar-wrap { margin-top: 1rem; }
+  .result-bar-bg {
+    height: 8px;
+    background: var(--surface2);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .result-bar-fill {
+    height: 100%;
+    border-radius: 10px;
+    transition: width 1.5s cubic-bezier(0.4,0,0.2,1);
+  }
+  .result-card.mnist .result-bar-fill { background: var(--mnist-color); }
+  .result-card.fashion .result-bar-fill { background: var(--fashion-color); }
+
+  /* ── COMPARISON TABLE ── */
+  .compare-table {
+    width: 100%;
+    border-collapse: collapse;
+    background: var(--surface);
+    border-radius: var(--radius);
+    overflow: hidden;
+    box-shadow: 0 2px 16px rgba(0,0,0,0.06);
+    font-size: 0.92rem;
+  }
+  .compare-table th {
+    background: var(--accent);
+    color: #fff;
+    padding: 1rem 1.5rem;
+    text-align: left;
+    font-size: 0.82rem;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+  .compare-table td {
+    padding: 0.9rem 1.5rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text-muted);
+  }
+  .compare-table tr:last-child td { border-bottom: none; }
+  .compare-table tr:nth-child(even) td { background: var(--surface2); }
+  .better { color: #27ae60; font-weight: 700; }
+  .worse { color: var(--accent2); font-weight: 700; }
+
+  /* ── CONCLUSIONS ── */
+  .conclusions-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+  }
+  .conclusion-item {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 1.5rem 2rem;
+    display: flex;
+    gap: 1.5rem;
+    align-items: flex-start;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    transition: transform 0.2s;
+  }
+  .conclusion-item:hover { transform: translateX(6px); }
+  .conclusion-num {
+    font-family: 'Playfair Display', serif;
+    font-size: 2rem;
+    font-weight: 900;
+    color: var(--surface2);
+    line-height: 1;
+    flex-shrink: 0;
+    width: 40px;
+  }
+  .conclusion-text { color: var(--text-muted); font-size: 0.95rem; }
+  .conclusion-text strong { color: var(--accent); }
+
+  /* ── TEAM ── */
+  .team-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+  }
+  .team-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 1.2rem 1.5rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.05);
+    flex: 1 1 200px;
+  }
+  .team-avatar {
+    width: 44px; height: 44px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .team-name { font-weight: 700; font-size: 0.9rem; color: var(--accent); }
+  .team-pct { font-size: 0.78rem; color: var(--text-muted); }
+
+  /* ── ZOOM MODAL ── */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal-inner {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    max-width: 90vw;
+    max-height: 90vh;
+    overflow: auto;
+    position: relative;
+  }
+  .modal-close {
+    position: absolute;
+    top: 0.75rem; right: 0.75rem;
+    background: var(--accent2);
+    color: #fff;
+    border: none;
+    border-radius: 50%;
+    width: 32px; height: 32px;
+    font-size: 1rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .modal-canvas-title {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    color: var(--accent);
+    margin-bottom: 1rem;
+    padding-right: 2rem;
+  }
+
+  /* ── TRAINING LOG ── */
+  .training-log {
+    background: var(--code-bg);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    font-family: 'Source Code Pro', monospace;
+    font-size: 0.8rem;
+    line-height: 2;
+    color: #abb2bf;
+    overflow-x: auto;
+  }
+  .log-epoch { color: #61afef; font-weight: 600; }
+  .log-acc { color: #98c379; }
+  .log-loss { color: #e06c75; }
+  .log-val { color: #d19a66; }
+
+  /* ── FOOTER ── */
+  footer {
+    background: var(--accent);
+    color: rgba(255,255,255,0.7);
+    text-align: center;
+    padding: 3rem 2rem;
+    font-size: 0.88rem;
+  }
+  footer strong { color: var(--gold); }
+
+  /* ── SECTION BG ALTERNATION ── */
+  section:nth-child(even) { background: var(--surface); }
+
+  /* ── ANIMATIONS ── */
+  @keyframes fadeDown {
+    from { opacity: 0; transform: translateY(-20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes bounce {
+    0%,100% { transform: translateX(-50%) translateY(0); }
+    50%      { transform: translateX(-50%) translateY(8px); }
+  }
+  .reveal {
+    opacity: 0;
+    transform: translateY(30px);
+    transition: opacity 0.6s ease, transform 0.6s ease;
+  }
+  .reveal.visible {
+    opacity: 1;
+    transform: none;
+  }
+
+  /* ── RESPONSIVE NAV ── */
+  @media(max-width:700px){
+    .nav-links { display: none; }
+    .arch-flow { min-width: 600px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav>
+  <div class="nav-brand">CRISP-ML · CNN</div>
+  <ul class="nav-links">
+    <li><a href="#intro">Intro</a></li>
+    <li><a href="#crisp">CRISP-ML</a></li>
+    <li><a href="#datos">Datos</a></li>
+    <li><a href="#arquitectura">CNN</a></li>
+    <li><a href="#entrenamiento">Entrenamiento</a></li>
+    <li><a href="#resultados">Resultados</a></li>
+    <li><a href="#conclusiones">Conclusiones</a></li>
+  </ul>
+</nav>
+
+<!-- HERO -->
+<div class="hero">
+  <div class="hero-badge">Universidad Continental · 2026 · NRC 23176</div>
+  <h1>Aplicación de <span>CRISP-ML</span> en MNIST y Fashion MNIST con CNN</h1>
+  <p>Clasificación de imágenes mediante Redes Neuronales Convolucionales aplicando la metodología CRISP-ML en los datasets más icónicos del aprendizaje profundo.</p>
+  <div class="hero-meta">
+    <div class="hero-meta-item">
+      <span class="val">99.0%</span>
+      <span class="lbl">Accuracy MNIST</span>
+    </div>
+    <div class="hero-meta-item">
+      <span class="val">91.0%</span>
+      <span class="lbl">Accuracy Fashion</span>
+    </div>
+    <div class="hero-meta-item">
+      <span class="val">5</span>
+      <span class="lbl">Épocas</span>
+    </div>
+    <div class="hero-meta-item">
+      <span class="val">225K</span>
+      <span class="lbl">Parámetros</span>
+    </div>
+  </div>
+  <div class="scroll-hint">Desplázate</div>
+</div>
+
+<!-- INTRO -->
+<section id="intro">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">Introducción</div>
+      <h2 class="section-title">¿De qué trata este proyecto?</h2>
+      <p class="section-desc">
+        Hoy en día, las computadoras no solo guardan fotos, sino que también pueden "entender" qué hay en ellas. Este proyecto nos adentra en el mundo de la visión artificial usando dos datasets icónicos de la IA.
+      </p>
+    </div>
+    <div class="dataset-compare reveal">
+      <div class="dataset-card">
+        <div class="dataset-header mnist">
+          <div class="dataset-icon">🔢</div>
+          <div>
+            <h3>MNIST</h3>
+            <p>Dígitos escritos a mano</p>
+          </div>
+        </div>
+        <div class="dataset-body">
+          <div class="dataset-stat"><span class="key">Imágenes de entrenamiento</span><span class="val">60,000</span></div>
+          <div class="dataset-stat"><span class="key">Imágenes de prueba</span><span class="val">10,000</span></div>
+          <div class="dataset-stat"><span class="key">Resolución</span><span class="val">28 × 28 px</span></div>
+          <div class="dataset-stat"><span class="key">Canales</span><span class="val">Escala de grises</span></div>
+          <div class="dataset-stat"><span class="key">Clases</span><span class="val">10 (dígitos 0–9)</span></div>
+          <div class="dataset-classes">
+            <span class="class-tag">0</span><span class="class-tag">1</span><span class="class-tag">2</span>
+            <span class="class-tag">3</span><span class="class-tag">4</span><span class="class-tag">5</span>
+            <span class="class-tag">6</span><span class="class-tag">7</span><span class="class-tag">8</span>
+            <span class="class-tag">9</span>
+          </div>
+        </div>
+      </div>
+      <div class="dataset-card">
+        <div class="dataset-header fashion">
+          <div class="dataset-icon">👗</div>
+          <div>
+            <h3>Fashion MNIST</h3>
+            <p>Prendas de vestir y accesorios</p>
+          </div>
+        </div>
+        <div class="dataset-body">
+          <div class="dataset-stat"><span class="key">Imágenes de entrenamiento</span><span class="val">60,000</span></div>
+          <div class="dataset-stat"><span class="key">Imágenes de prueba</span><span class="val">10,000</span></div>
+          <div class="dataset-stat"><span class="key">Resolución</span><span class="val">28 × 28 px</span></div>
+          <div class="dataset-stat"><span class="key">Canales</span><span class="val">Escala de grises</span></div>
+          <div class="dataset-stat"><span class="key">Clases</span><span class="val">10 categorías</span></div>
+          <div class="dataset-classes">
+            <span class="class-tag">T-shirt</span><span class="class-tag">Trouser</span>
+            <span class="class-tag">Pullover</span><span class="class-tag">Dress</span>
+            <span class="class-tag">Coat</span><span class="class-tag">Sandal</span>
+            <span class="class-tag">Shirt</span><span class="class-tag">Sneaker</span>
+            <span class="class-tag">Bag</span><span class="class-tag">Ankle boot</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pixel art visualizacion -->
+    <div class="pixel-section reveal" style="margin-top:2rem;">
+      <h3>Visualización de los datasets <span style="font-size:0.8rem;font-weight:400;color:var(--text-muted);">— Haz clic en una imagen para ampliarla</span></h3>
+      <div class="pixel-tabs">
+        <button class="pixel-tab active" onclick="switchTab('mnist')">MNIST</button>
+        <button class="pixel-tab" onclick="switchTab('fashion')">Fashion MNIST</button>
+      </div>
+      <div id="tab-mnist" class="pixel-grid-wrap active">
+        <div class="pixel-row" id="mnist-canvases"></div>
+      </div>
+      <div id="tab-fashion" class="pixel-grid-wrap">
+        <div class="pixel-row" id="fashion-canvases"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CRISP-ML -->
+<section id="crisp">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">Metodología</div>
+      <h2 class="section-title">¿Qué es CRISP-ML?</h2>
+      <p class="section-desc">
+        CRISP-ML (Cross-Industry Standard Process for Machine Learning) es una metodología estructurada que guía el desarrollo de proyectos de ML desde la comprensión del negocio hasta la evaluación del modelo. Adapta el clásico CRISP-DM al contexto del aprendizaje automático moderno.
+      </p>
+    </div>
+    <div class="crisp-grid reveal">
+      <div class="crisp-card">
+        <div class="crisp-num">01</div>
+        <h3>🎯 Comprensión del Negocio</h3>
+        <p>Definir los objetivos del proyecto y los criterios de éxito antes de tocar los datos.</p>
+        <ul>
+          <li>Objetivo: clasificar imágenes con CNN</li>
+          <li>Métrica: Accuracy y Loss</li>
+          <li>Comparar MNIST vs Fashion MNIST</li>
+        </ul>
+      </div>
+      <div class="crisp-card">
+        <div class="crisp-num">02</div>
+        <h3>🔍 Comprensión de los Datos</h3>
+        <p>Explorar, visualizar y entender los datasets antes de modelar.</p>
+        <ul>
+          <li>60,000 imágenes de entrenamiento</li>
+          <li>Imágenes 28×28 px en grises</li>
+          <li>10 clases por dataset</li>
+        </ul>
+      </div>
+      <div class="crisp-card">
+        <div class="crisp-num">03</div>
+        <h3>⚙️ Preparación de Datos</h3>
+        <p>Transformar los datos crudos en el formato que la CNN puede procesar.</p>
+        <ul>
+          <li>Normalización: píxeles ÷ 255</li>
+          <li>Reshape a (N, 28, 28, 1)</li>
+          <li>Valores en rango [0, 1]</li>
+        </ul>
+      </div>
+      <div class="crisp-card">
+        <div class="crisp-num">04</div>
+        <h3>🧠 Modelado con CNN</h3>
+        <p>Diseñar, construir y entrenar la Red Neuronal Convolucional.</p>
+        <ul>
+          <li>2 bloques Conv2D + MaxPooling</li>
+          <li>Capa densa de 128 neuronas</li>
+          <li>225,034 parámetros totales</li>
+        </ul>
+      </div>
+      <div class="crisp-card">
+        <div class="crisp-num">05</div>
+        <h3>📊 Evaluación del Modelo</h3>
+        <p>Medir el rendimiento y comparar resultados entre datasets.</p>
+        <ul>
+          <li>MNIST Accuracy: 99.0%</li>
+          <li>Fashion Accuracy: 91.0%</li>
+          <li>Fashion MNIST es más complejo</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PREPARACIÓN DE DATOS -->
+<section id="datos">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">Preparación</div>
+      <h2 class="section-title">Normalización y Preparación</h2>
+      <p class="section-desc">
+        Antes de alimentar las imágenes a la CNN, se realizan dos pasos fundamentales: normalizar los valores de píxeles y ajustar las dimensiones al formato esperado por la red.
+      </p>
+    </div>
+    <div class="reveal">
+      <h3 style="font-family:'Playfair Display',serif;color:var(--accent);margin-bottom:1rem;">Normalización de píxeles</h3>
+      <p style="color:var(--text-muted);margin-bottom:0.75rem;">Las imágenes tienen valores de píxel en el rango [0, 255]. Se divide entre 255 para obtener valores en [0, 1], lo que mejora la estabilidad del entrenamiento.</p>
+      <div class="code-block">
+        <span class="lang-tag">Python</span>
+        <span class="cm"># Normalización — dividir entre 255.0</span><br>
+        <span class="tx">x_train_mnist = x_train_mnist </span><span class="kw">/</span><span class="nm"> 255.0</span><br>
+        <span class="tx">x_test_mnist  = x_test_mnist  </span><span class="kw">/</span><span class="nm"> 255.0</span><br>
+        <br>
+        <span class="tx">x_train_fashion = x_train_fashion </span><span class="kw">/</span><span class="nm"> 255.0</span><br>
+        <span class="tx">x_test_fashion  = x_test_fashion  </span><span class="kw">/</span><span class="nm"> 255.0</span>
+      </div>
+      <h3 style="font-family:'Playfair Display',serif;color:var(--accent);margin:2rem 0 1rem;">Preparación para CNN</h3>
+      <p style="color:var(--text-muted);margin-bottom:0.75rem;">Las CNN necesitan un canal adicional. Se hace reshape de (N, 28, 28) a (N, 28, 28, 1).</p>
+      <div class="code-block">
+        <span class="lang-tag">Python</span>
+        <span class="cm"># Añadir canal de color (escala de grises = 1 canal)</span><br>
+        <span class="tx">x_train_mnist = x_train_mnist.</span><span class="fn">reshape</span><span class="tx">(-</span><span class="nm">1</span><span class="tx">, </span><span class="nm">28</span><span class="tx">, </span><span class="nm">28</span><span class="tx">, </span><span class="nm">1</span><span class="tx">)</span><br>
+        <span class="tx">x_test_mnist  = x_test_mnist.</span><span class="fn">reshape</span><span class="tx">(-</span><span class="nm">1</span><span class="tx">, </span><span class="nm">28</span><span class="tx">, </span><span class="nm">28</span><span class="tx">, </span><span class="nm">1</span><span class="tx">)</span><br>
+        <br>
+        <span class="tx">x_train_fashion = x_train_fashion.</span><span class="fn">reshape</span><span class="tx">(-</span><span class="nm">1</span><span class="tx">, </span><span class="nm">28</span><span class="tx">, </span><span class="nm">28</span><span class="tx">, </span><span class="nm">1</span><span class="tx">)</span><br>
+        <span class="tx">x_test_fashion  = x_test_fashion.</span><span class="fn">reshape</span><span class="tx">(-</span><span class="nm">1</span><span class="tx">, </span><span class="nm">28</span><span class="tx">, </span><span class="nm">28</span><span class="tx">, </span><span class="nm">1</span><span class="tx">)</span><br>
+        <br>
+        <span class="cm"># Forma final: (60000, 28, 28, 1)</span><br>
+        <span class="fn">print</span><span class="tx">(x_train_mnist.</span><span class="tx">shape)  </span><span class="cm"># → (60000, 28, 28, 1)</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ARQUITECTURA CNN -->
+<section id="arquitectura">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">Modelado</div>
+      <h2 class="section-title">Arquitectura de la CNN</h2>
+      <p class="section-desc">
+        La Red Neuronal Convolucional combina capas especializadas para detectar patrones locales, reducir dimensionalidad y clasificar las imágenes. Con solo 225,034 parámetros, logra un rendimiento excepcional.
+      </p>
+    </div>
+
+    <div class="arch-wrap reveal">
+      <div class="arch-flow">
+        <div class="arch-layer">
+          <div class="arch-block input" title="Entrada: imagen 28×28×1">Input<br><small>28×28×1</small></div>
+          <div class="arch-label">Entrada</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-layer">
+          <div class="arch-block conv" title="32 filtros 3×3, activación ReLU">Conv2D<br><small>32 filtros</small></div>
+          <div class="arch-label">Convolución 1</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-layer">
+          <div class="arch-block pool" title="MaxPooling 2×2">MaxPool<br><small>2×2</small></div>
+          <div class="arch-label">Pooling 1</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-layer">
+          <div class="arch-block conv" title="64 filtros 3×3, activación ReLU">Conv2D<br><small>64 filtros</small></div>
+          <div class="arch-label">Convolución 2</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-layer">
+          <div class="arch-block pool" title="MaxPooling 2×2">MaxPool<br><small>2×2</small></div>
+          <div class="arch-label">Pooling 2</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-layer">
+          <div class="arch-block flatten" title="Aplanar a vector 1D">Flatten<br><small>1600</small></div>
+          <div class="arch-label">Aplanar</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-layer">
+          <div class="arch-block dense" title="128 neuronas, ReLU">Dense<br><small>128</small></div>
+          <div class="arch-label">Densa</div>
+        </div>
+        <div class="arch-arrow">→</div>
+        <div class="arch-layer">
+          <div class="arch-block output" title="10 neuronas, Softmax">Output<br><small>10</small></div>
+          <div class="arch-label">Salida</div>
+        </div>
+      </div>
+
+      <table class="arch-params-table" style="margin-top:2rem;">
+        <thead>
+          <tr>
+            <th>Capa</th>
+            <th>Tipo</th>
+            <th>Forma de salida</th>
+            <th>Parámetros</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>conv2d</td><td>Conv2D</td><td>(None, 26, 26, 32)</td><td class="params-badge">320</td></tr>
+          <tr><td>max_pooling2d</td><td>MaxPooling2D</td><td>(None, 13, 13, 32)</td><td class="params-badge">0</td></tr>
+          <tr><td>conv2d_1</td><td>Conv2D</td><td>(None, 11, 11, 64)</td><td class="params-badge">18,496</td></tr>
+          <tr><td>max_pooling2d_1</td><td>MaxPooling2D</td><td>(None, 5, 5, 64)</td><td class="params-badge">0</td></tr>
+          <tr><td>flatten</td><td>Flatten</td><td>(None, 1600)</td><td class="params-badge">0</td></tr>
+          <tr><td>dense</td><td>Dense (ReLU)</td><td>(None, 128)</td><td class="params-badge">204,928</td></tr>
+          <tr><td>dense_1</td><td>Dense (Softmax)</td><td>(None, 10)</td><td class="params-badge">1,290</td></tr>
+          <tr><td colspan="3" style="font-weight:700;color:var(--accent);">Total parámetros</td><td class="params-badge" style="color:var(--accent2)">225,034</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="reveal" style="margin-top:2rem;">
+      <div class="code-block">
+        <span class="lang-tag">Python / Keras</span>
+        <span class="kw">from</span><span class="tx"> tensorflow.keras.models </span><span class="kw">import</span><span class="tx"> Sequential</span><br>
+        <span class="kw">from</span><span class="tx"> tensorflow.keras.layers </span><span class="kw">import</span><span class="tx"> Conv2D, MaxPooling2D, Flatten, Dense</span><br>
+        <br>
+        <span class="tx">model_mnist = </span><span class="fn">Sequential</span><span class="tx">([</span><br>
+        <span class="tx">    </span><span class="fn">Conv2D</span><span class="tx">(</span><span class="nm">32</span><span class="tx">, (</span><span class="nm">3</span><span class="tx">,</span><span class="nm">3</span><span class="tx">), activation=</span><span class="st">'relu'</span><span class="tx">, input_shape=(</span><span class="nm">28</span><span class="tx">,</span><span class="nm">28</span><span class="tx">,</span><span class="nm">1</span><span class="tx">)),</span><br>
+        <span class="tx">    </span><span class="fn">MaxPooling2D</span><span class="tx">((</span><span class="nm">2</span><span class="tx">,</span><span class="nm">2</span><span class="tx">)),</span><br>
+        <span class="tx">    </span><span class="fn">Conv2D</span><span class="tx">(</span><span class="nm">64</span><span class="tx">, (</span><span class="nm">3</span><span class="tx">,</span><span class="nm">3</span><span class="tx">), activation=</span><span class="st">'relu'</span><span class="tx">),</span><br>
+        <span class="tx">    </span><span class="fn">MaxPooling2D</span><span class="tx">((</span><span class="nm">2</span><span class="tx">,</span><span class="nm">2</span><span class="tx">)),</span><br>
+        <span class="tx">    </span><span class="fn">Flatten</span><span class="tx">(),</span><br>
+        <span class="tx">    </span><span class="fn">Dense</span><span class="tx">(</span><span class="nm">128</span><span class="tx">, activation=</span><span class="st">'relu'</span><span class="tx">),</span><br>
+        <span class="tx">    </span><span class="fn">Dense</span><span class="tx">(</span><span class="nm">10</span><span class="tx">,  activation=</span><span class="st">'softmax'</span><span class="tx">)</span><br>
+        <span class="tx">])</span><br>
+        <br>
+        <span class="tx">model_mnist.</span><span class="fn">compile</span><span class="tx">(</span><br>
+        <span class="tx">    optimizer=</span><span class="st">'adam'</span><span class="tx">,</span><br>
+        <span class="tx">    loss=</span><span class="st">'sparse_categorical_crossentropy'</span><span class="tx">,</span><br>
+        <span class="tx">    metrics=[</span><span class="st">'accuracy'</span><span class="tx">]</span><br>
+        <span class="tx">)</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ENTRENAMIENTO -->
+<section id="entrenamiento">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">Entrenamiento</div>
+      <h2 class="section-title">Proceso de Entrenamiento</h2>
+      <p class="section-desc">
+        Ambos modelos fueron entrenados durante 5 épocas usando el optimizador Adam. El progreso por época muestra cómo el modelo mejora progresivamente su precisión y reduce el error.
+      </p>
+    </div>
+
+    <div class="reveal" style="margin-bottom:2rem;">
+      <h3 style="font-family:'Playfair Display',serif;color:var(--accent);margin-bottom:1rem;">Log de entrenamiento — MNIST</h3>
+      <div class="training-log">
+        <span class="log-epoch">Epoch 1/5</span><br>
+        1875/1875 ─── 10s 5ms/step · <span class="log-acc">accuracy: 0.9594</span> · <span class="log-loss">loss: 0.1304</span> · <span class="log-val">val_accuracy: 0.9827</span> · val_loss: 0.0544<br>
+        <span class="log-epoch">Epoch 2/5</span><br>
+        1875/1875 ─── 8s  4ms/step · <span class="log-acc">accuracy: 0.9864</span> · <span class="log-loss">loss: 0.0431</span> · <span class="log-val">val_accuracy: 0.9892</span> · val_loss: 0.0315<br>
+        <span class="log-epoch">Epoch 3/5</span><br>
+        1875/1875 ─── 8s  4ms/step · <span class="log-acc">accuracy: 0.9907</span> · <span class="log-loss">loss: 0.0289</span> · <span class="log-val">val_accuracy: 0.9872</span> · val_loss: 0.0374<br>
+        <span class="log-epoch">Epoch 4/5</span><br>
+        1875/1875 ─── 8s  4ms/step · <span class="log-acc">accuracy: 0.9932</span> · <span class="log-loss">loss: 0.0209</span> · <span class="log-val">val_accuracy: 0.9894</span> · val_loss: 0.0362<br>
+        <span class="log-epoch">Epoch 5/5</span><br>
+        1875/1875 ─── 8s  4ms/step · <span class="log-acc">accuracy: 0.9950</span> · <span class="log-loss">loss: 0.0159</span> · <span class="log-val">val_accuracy: 0.9900</span> · val_loss: 0.0286
+      </div>
+    </div>
+    <div class="reveal" style="margin-bottom:3rem;">
+      <h3 style="font-family:'Playfair Display',serif;color:var(--accent);margin-bottom:1rem;">Log de entrenamiento — Fashion MNIST</h3>
+      <div class="training-log">
+        <span class="log-epoch">Epoch 1/5</span><br>
+        1875/1875 ─── 9s 4ms/step · <span class="log-acc">accuracy: 0.8358</span> · <span class="log-loss">loss: 0.4509</span> · <span class="log-val">val_accuracy: 0.8729</span> · val_loss: 0.3549<br>
+        <span class="log-epoch">Epoch 2/5</span><br>
+        1875/1875 ─── 8s 5ms/step · <span class="log-acc">accuracy: 0.8896</span> · <span class="log-loss">loss: 0.3008</span> · <span class="log-val">val_accuracy: 0.8902</span> · val_loss: 0.3044<br>
+        <span class="log-epoch">Epoch 3/5</span><br>
+        1875/1875 ─── 8s 4ms/step · <span class="log-acc">accuracy: 0.9066</span> · <span class="log-loss">loss: 0.2550</span> · <span class="log-val">val_accuracy: 0.9002</span> · val_loss: 0.2755<br>
+        <span class="log-epoch">Epoch 4/5</span><br>
+        1875/1875 ─── 8s 4ms/step · <span class="log-acc">accuracy: 0.9173</span> · <span class="log-loss">loss: 0.2221</span> · <span class="log-val">val_accuracy: 0.9058</span> · val_loss: 0.2597<br>
+        <span class="log-epoch">Epoch 5/5</span><br>
+        1875/1875 ─── 8s 4ms/step · <span class="log-acc">accuracy: 0.9262</span> · <span class="log-loss">loss: 0.1952</span> · <span class="log-val">val_accuracy: 0.9103</span> · val_loss: 0.2523
+      </div>
+    </div>
+
+    <!-- CHARTS INTERACTIVOS -->
+    <div class="charts-grid reveal">
+      <div class="chart-card">
+        <div class="chart-title">Accuracy — MNIST</div>
+        <div class="chart-sub">Entrenamiento vs Validación por época</div>
+        <canvas id="chartMnistAcc" class="chart" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Accuracy — Fashion MNIST</div>
+        <div class="chart-sub">Entrenamiento vs Validación por época</div>
+        <canvas id="chartFashionAcc" class="chart" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Loss — MNIST</div>
+        <div class="chart-sub">Error de entrenamiento vs Validación</div>
+        <canvas id="chartMnistLoss" class="chart" height="220"></canvas>
+      </div>
+      <div class="chart-card">
+        <div class="chart-title">Loss — Fashion MNIST</div>
+        <div class="chart-sub">Error de entrenamiento vs Validación</div>
+        <canvas id="chartFashionLoss" class="chart" height="220"></canvas>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- RESULTADOS -->
+<section id="resultados">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">Evaluación</div>
+      <h2 class="section-title">Resultados Finales</h2>
+      <p class="section-desc">
+        Después del entrenamiento, ambos modelos se evalúan sobre el conjunto de prueba (10,000 imágenes no vistas). Los resultados confirman la mayor complejidad del dataset de moda.
+      </p>
+    </div>
+
+    <div class="results-grid reveal">
+      <div class="result-card mnist">
+        <div class="result-dataset">MNIST</div>
+        <div class="result-accuracy" id="acc-mnist">0%</div>
+        <div class="result-label">ACCURACY</div>
+        <div class="result-divider"></div>
+        <div class="result-loss">0.0286</div>
+        <div class="result-loss-label">Loss</div>
+        <div class="result-bar-wrap">
+          <div class="result-bar-bg"><div class="result-bar-fill" id="bar-mnist" style="width:0%"></div></div>
+        </div>
+      </div>
+      <div class="result-card fashion">
+        <div class="result-dataset">Fashion MNIST</div>
+        <div class="result-accuracy" id="acc-fashion">0%</div>
+        <div class="result-label">ACCURACY</div>
+        <div class="result-divider"></div>
+        <div class="result-loss">0.2523</div>
+        <div class="result-loss-label">Loss</div>
+        <div class="result-bar-wrap">
+          <div class="result-bar-bg"><div class="result-bar-fill" id="bar-fashion" style="width:0%"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Tabla comparativa -->
+    <div class="reveal">
+      <table class="compare-table">
+        <thead>
+          <tr>
+            <th>Criterio</th>
+            <th>MNIST</th>
+            <th>Fashion MNIST</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Accuracy final</td>
+            <td class="better">99.00%</td>
+            <td class="worse">91.03%</td>
+          </tr>
+          <tr>
+            <td>Loss final</td>
+            <td class="better">0.0286</td>
+            <td class="worse">0.2523</td>
+          </tr>
+          <tr>
+            <td>Tipo de imagen</td>
+            <td>Dígitos escritos a mano</td>
+            <td>Prendas de vestir</td>
+          </tr>
+          <tr>
+            <td>Dificultad visual</td>
+            <td class="better">Baja — formas simples</td>
+            <td class="worse">Alta — prendas similares</td>
+          </tr>
+          <tr>
+            <td>Accuracy en época 1</td>
+            <td class="better">95.94%</td>
+            <td class="worse">83.58%</td>
+          </tr>
+          <tr>
+            <td>Mejora total (épocas 1→5)</td>
+            <td class="better">+3.56 pp</td>
+            <td class="worse">+9.04 pp</td>
+          </tr>
+          <tr>
+            <td>Clases más difíciles</td>
+            <td>N/A — alta precisión general</td>
+            <td>Shirt vs T-shirt, Coat vs Pullover</td>
+          </tr>
+          <tr>
+            <td>Optimizador</td>
+            <td colspan="2" style="text-align:center;">Adam</td>
+          </tr>
+          <tr>
+            <td>Épocas de entrenamiento</td>
+            <td colspan="2" style="text-align:center;">5</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</section>
+
+<!-- CONCLUSIONES -->
+<section id="conclusiones">
+  <div class="container">
+    <div class="reveal">
+      <div class="section-label">Conclusiones</div>
+      <h2 class="section-title">¿Qué aprendimos?</h2>
+      <p class="section-desc">
+        El proyecto demuestra la efectividad de las CNN para clasificación de imágenes y proporciona insights valiosos sobre los factores que afectan el rendimiento del modelo.
+      </p>
+    </div>
+    <div class="conclusions-list reveal">
+      <div class="conclusion-item">
+        <div class="conclusion-num">01</div>
+        <div class="conclusion-text">Se aplicó correctamente la metodología <strong>CRISP-ML</strong> usando Redes Neuronales Convolucionales (CNN) para reconocer imágenes, siguiendo todas sus etapas desde la comprensión del negocio hasta la evaluación.</div>
+      </div>
+      <div class="conclusion-item">
+        <div class="conclusion-num">02</div>
+        <div class="conclusion-text">El modelo de <strong>MNIST</strong> alcanzó un Accuracy de <strong>99.00%</strong> y un Loss de <strong>0.0286</strong>, logrando reconocer correctamente la gran mayoría de dígitos escritos a mano.</div>
+      </div>
+      <div class="conclusion-item">
+        <div class="conclusion-num">03</div>
+        <div class="conclusion-text">El modelo de <strong>Fashion MNIST</strong> obtuvo un Accuracy de <strong>91.03%</strong> y un Loss de <strong>0.2523</strong>, mostrando buenos resultados pero reflejando la mayor complejidad visual del dataset.</div>
+      </div>
+      <div class="conclusion-item">
+        <div class="conclusion-num">04</div>
+        <div class="conclusion-text"><strong>MNIST fue más fácil</strong> porque los dígitos tienen formas más distintas entre sí. En cambio, Fashion MNIST resultó más complicado porque algunas prendas (ej. Shirt vs T-shirt) son visualmente muy similares.</div>
+      </div>
+      <div class="conclusion-item">
+        <div class="conclusion-num">05</div>
+        <div class="conclusion-text">Las <strong>CNN demostraron ser altamente efectivas</strong> en problemas de clasificación de imágenes, aprovechando sus capas convolucionales para detectar patrones locales relevantes.</div>
+      </div>
+      <div class="conclusion-item">
+        <div class="conclusion-num">06</div>
+        <div class="conclusion-text">Este proyecto permitió comprender cómo funcionan las CNN y cómo se entrenan modelos de inteligencia artificial, desde el preprocesamiento hasta la evaluación con métricas cuantitativas.</div>
+      </div>
+    </div>
+
+    <!-- EQUIPO -->
+    <div style="margin-top:4rem;" class="reveal">
+      <div class="section-label">Integrantes</div>
+      <h2 class="section-title" style="margin-bottom:1.5rem;">Grupo Los Macacos</h2>
+      <div class="team-grid">
+        <div class="team-card">
+          <div class="team-avatar">FP</div>
+          <div>
+            <div class="team-name">Fernández Pari Jose Sebastián</div>
+            <div class="team-pct">Contribución: 100%</div>
+          </div>
+        </div>
+        <div class="team-card">
+          <div class="team-avatar">AQ</div>
+          <div>
+            <div class="team-name">Apaza Quispe Emerson</div>
+            <div class="team-pct">Contribución: 100%</div>
+          </div>
+        </div>
+        <div class="team-card">
+          <div class="team-avatar">VM</div>
+          <div>
+            <div class="team-name">Valle Miranda Brayan Santiago</div>
+            <div class="team-pct">Contribución: 100%</div>
+          </div>
+        </div>
+        <div class="team-card">
+          <div class="team-avatar">CC</div>
+          <div>
+            <div class="team-name">Curo Chuctaya Leonardo</div>
+            <div class="team-pct">Contribución: 100%</div>
+          </div>
+        </div>
+        <div class="team-card">
+          <div class="team-avatar">GS</div>
+          <div>
+            <div class="team-name">Gibaja Serrano Mauricio</div>
+            <div class="team-pct">Contribución: 100%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p><strong>Construcción de Software</strong> · NRC 23176 · Docente: Hugo Espetia Huamanga</p>
+  <p style="margin-top:0.5rem;">Universidad Continental · Cusco, Perú · 2026</p>
+</footer>
+
+<!-- ZOOM MODAL -->
+<div class="modal-overlay" id="zoomModal" onclick="closeModal(event)">
+  <div class="modal-inner">
+    <button class="modal-close" onclick="document.getElementById('zoomModal').classList.remove('open')">✕</button>
+    <div class="modal-canvas-title" id="modalTitle"></div>
+    <canvas id="modalCanvas"></canvas>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// ── PIXEL ART DIGITS (representaciones realistas de 28×28) ──
+const digits = {
+  mnist: [
+    { label: '5', data: generateDigit(5) },
+    { label: '0', data: generateDigit(0) },
+    { label: '4', data: generateDigit(4) },
+    { label: '1', data: generateDigit(1) },
+    { label: '9', data: generateDigit(9) },
+    { label: '2', data: generateDigit(2) },
+    { label: '1', data: generateDigit(1, true) },
+    { label: '3', data: generateDigit(3) },
+    { label: '7', data: generateDigit(7) },
+    { label: '8', data: generateDigit(8) },
+  ],
+  fashion: [
+    { label: 'Ankle Boot', data: generateFashion('boot') },
+    { label: 'T-shirt', data: generateFashion('tshirt') },
+    { label: 'T-shirt', data: generateFashion('tshirt2') },
+    { label: 'Dress', data: generateFashion('dress') },
+    { label: 'T-shirt', data: generateFashion('tshirt3') },
+    { label: 'Pullover', data: generateFashion('pullover') },
+    { label: 'Sneaker', data: generateFashion('sneaker') },
+    { label: 'Pullover', data: generateFashion('pullover2') },
+    { label: 'Sandal', data: generateFashion('sandal') },
+    { label: 'Sandal', data: generateFashion('sandal2') },
+  ]
+};
+
+function generateDigit(n, variant) {
+  const d = new Float32Array(28*28);
+  const cx = 14, cy = 14;
+
+  function setRect(x,y,w,h,v=1) {
+    for(let r=y;r<y+h;r++) for(let c=x;c<x+w;c++) {
+      if(r>=0&&r<28&&c>=0&&c<28) d[r*28+c]=Math.min(1,d[r*28+c]+v);
+    }
+  }
+
+  if(n===0){
+    setRect(7,3,14,3);setRect(7,22,14,3);
+    setRect(5,5,4,18);setRect(19,5,4,18);
+    for(let i=0;i<28;i++) for(let j=0;j<28;j++){
+      const dx=j-13.5,dy=i-13.5;
+      if(Math.abs(Math.sqrt(dx*dx/36+dy*dy/64)-1)<0.18) d[i*28+j]=Math.max(d[i*28+j],0.85+Math.random()*0.15);
+    }
+  } else if(n===1){
+    setRect(12,2,4,24);setRect(8,2,4,4);
+    for(let i=0;i<24;i++) d[(i+2)*28+13]=0.9+Math.random()*0.1;
+    for(let i=0;i<24;i++) d[(i+2)*28+12]=0.7+Math.random()*0.15;
+    setRect(7,23,14,3);
+  } else if(n===2){
+    setRect(7,3,14,3);setRect(19,5,3,8);setRect(9,13,14,3);
+    setRect(7,16,4,6);setRect(7,22,14,3);
+  } else if(n===3){
+    setRect(7,3,14,3);setRect(19,5,3,6);setRect(9,12,11,3);
+    setRect(19,14,3,7);setRect(7,22,14,3);
+  } else if(n===4){
+    setRect(5,3,4,14);setRect(7,15,16,3);setRect(17,3,4,22);
+  } else if(n===5){
+    setRect(7,3,14,3);setRect(7,3,4,10);setRect(7,12,14,3);
+    setRect(19,15,4,8);setRect(7,22,14,3);
+  } else if(n===7){
+    setRect(7,3,14,3);
+    for(let i=0;i<20;i++) { const x=19-Math.floor(i*0.4); d[(i+5)*28+x]=0.9; d[(i+5)*28+x+1]=0.7; }
+  } else if(n===8){
+    setRect(8,3,12,3);setRect(7,5,3,8);setRect(18,5,3,8);
+    setRect(8,12,12,3);setRect(7,14,3,8);setRect(18,14,3,8);setRect(8,22,12,3);
+  } else if(n===9){
+    setRect(8,3,12,3);setRect(7,5,3,8);setRect(18,5,3,15);setRect(8,12,12,3);setRect(8,22,12,3);
+  }
+
+  // add noise
+  for(let i=0;i<d.length;i++) if(d[i]>0) d[i]=Math.max(0.4,Math.min(1,d[i]+(-0.1+Math.random()*0.2)));
+  return d;
+}
+
+function generateFashion(type) {
+  const d = new Float32Array(28*28).fill(0);
+  function px(x,y,v=0.9){ if(x>=0&&x<28&&y>=0&&y<28) d[y*28+x]=Math.min(1,d[y*28+x]+v); }
+  function rect(x,y,w,h,v=0.85){
+    for(let r=y;r<y+h;r++) for(let c=x;c<x+w;c++) px(c,r,v+Math.random()*0.1);
+  }
+  function ellipse(cx,cy,rx,ry,v=0.85){
+    for(let r=0;r<28;r++) for(let c=0;c<28;c++){
+      if(Math.pow((c-cx)/rx,2)+Math.pow((r-cy)/ry,2)<=1) px(c,r,v);
+    }
+  }
+
+  if(type==='tshirt'||type==='tshirt2'||type==='tshirt3'){
+    rect(8,8,12,14); // body
+    rect(3,6,6,6);   // left sleeve
+    rect(19,6,6,6);  // right sleeve
+    // collar V
+    for(let i=0;i<5;i++){ px(14-i,8+i,0.5); px(14+i,8+i,0.5); }
+  } else if(type==='pullover'||type==='pullover2'){
+    rect(7,7,14,15);
+    rect(2,5,7,8);
+    rect(19,5,7,8);
+    ellipse(14,7,5,2,0.6);
+  } else if(type==='dress'){
+    rect(10,4,8,6);
+    for(let r=10;r<24;r++){ const w=Math.floor(4+r*0.5); rect(14-w/2,r,w,1,0.8); }
+  } else if(type==='boot'){
+    rect(8,10,10,8); // shaft
+    rect(6,18,14,4); // foot
+    rect(6,22,16,3); // sole
+    rect(6,7,8,5); // upper shaft
+  } else if(type==='sneaker'){
+    // sole
+    rect(4,20,20,3,0.9);
+    // body
+    rect(4,13,16,8,0.8);
+    // toe box
+    ellipse(8,17,5,4,0.75);
+    // tongue / laces
+    for(let i=0;i<4;i++) rect(12,14+i*2,6,1,0.95);
+  } else if(type==='sandal'||type==='sandal2'){
+    rect(5,20,18,3,0.9); // sole
+    rect(7,18,14,3,0.7); // midsole
+    rect(9,13,4,6,0.85); // strap
+    rect(15,13,4,6,0.85);
+    rect(8,10,12,4,0.75); // ankle strap
+  }
+
+  for(let i=0;i<d.length;i++) if(d[i]>0) d[i]=Math.max(0.3,Math.min(1,d[i]+(-0.08+Math.random()*0.16)));
+  return d;
+}
+
+function drawDigitCanvas(container, data, label, size=70) {
+  const wrap = document.createElement('div');
+  wrap.className = 'digit-canvas-wrap';
+  const cvs = document.createElement('canvas');
+  cvs.className = 'digit';
+  cvs.width = 28; cvs.height = 28;
+  cvs.style.width = size+'px';
+  cvs.style.height = size+'px';
+  cvs.style.cursor = 'zoom-in';
+  cvs.title = 'Clic para ampliar';
+  const ctx = cvs.getContext('2d');
+  const img = ctx.createImageData(28, 28);
+  for(let i=0;i<28*28;i++){
+    const v = Math.round(data[i]*255);
+    img.data[i*4]=v; img.data[i*4+1]=v; img.data[i*4+2]=v; img.data[i*4+3]=255;
+  }
+  ctx.putImageData(img,0,0);
+
+  cvs.addEventListener('click', () => openZoom(data, label));
+
+  const sp = document.createElement('span');
+  sp.textContent = label;
+  wrap.appendChild(cvs);
+  wrap.appendChild(sp);
+  container.appendChild(wrap);
+}
+
+function openZoom(data, label) {
+  const modal = document.getElementById('zoomModal');
+  const mc = document.getElementById('modalCanvas');
+  document.getElementById('modalTitle').textContent = 'Vista ampliada: ' + label;
+  const zoom = 10;
+  mc.width = 28*zoom; mc.height = 28*zoom;
+  mc.style.width = (28*zoom)+'px'; mc.style.height = (28*zoom)+'px';
+  mc.style.imageRendering = 'pixelated';
+  const ctx = mc.getContext('2d');
+  ctx.imageSmoothingEnabled = false;
+  const tmp = document.createElement('canvas');
+  tmp.width = 28; tmp.height = 28;
+  const tctx = tmp.getContext('2d');
+  const img = tctx.createImageData(28,28);
+  for(let i=0;i<28*28;i++){
+    const v=Math.round(data[i]*255);
+    img.data[i*4]=v;img.data[i*4+1]=v;img.data[i*4+2]=v;img.data[i*4+3]=255;
+  }
+  tctx.putImageData(img,0,0);
+  ctx.drawImage(tmp,0,0,28*zoom,28*zoom);
+  modal.classList.add('open');
+}
+
+function closeModal(e) {
+  if(e.target === document.getElementById('zoomModal'))
+    document.getElementById('zoomModal').classList.remove('open');
+}
+
+function switchTab(tab) {
+  document.querySelectorAll('.pixel-tab').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.pixel-grid-wrap').forEach(w => w.classList.remove('active'));
+  document.querySelector(`[onclick="switchTab('${tab}')"]`).classList.add('active');
+  document.getElementById('tab-'+tab).classList.add('active');
+}
+
+// Render digit canvases
+window.addEventListener('DOMContentLoaded', () => {
+  const mc = document.getElementById('mnist-canvases');
+  const fc = document.getElementById('fashion-canvases');
+  digits.mnist.forEach(d => drawDigitCanvas(mc, d.data, d.label));
+  digits.fashion.forEach(d => drawDigitCanvas(fc, d.data, d.label));
+});
+
+// ── CHARTS ──
+const epochLabels = ['Época 1','Época 2','Época 3','Época 4','Época 5'];
+const chartDefaults = {
+  responsive: true,
+  plugins: {
+    legend: { labels: { font: { family: 'Lato', size: 11 }, color: '#5a5a5a' } }
+  },
+  scales: {
+    x: { grid: { color: '#f0ede6' }, ticks: { font: { family: 'Lato', size: 10 }, color: '#5a5a5a' } },
+    y: { grid: { color: '#f0ede6' }, ticks: { font: { family: 'Lato', size: 10 }, color: '#5a5a5a' } }
+  }
+};
+
+window.addEventListener('DOMContentLoaded', () => {
+  // MNIST Accuracy
+  new Chart(document.getElementById('chartMnistAcc'), {
+    type: 'line',
+    data: {
+      labels: epochLabels,
+      datasets: [
+        { label: 'Entrenamiento', data: [0.9594,0.9864,0.9907,0.9932,0.9950],
+          borderColor: '#2980b9', backgroundColor: 'rgba(41,128,185,0.08)', tension: 0.4, pointRadius: 5 },
+        { label: 'Validación',    data: [0.9827,0.9892,0.9872,0.9894,0.9900],
+          borderColor: '#e67e22', backgroundColor: 'rgba(230,126,34,0.08)', tension: 0.4, pointRadius: 5 }
+      ]
+    },
+    options: { ...chartDefaults, scales: { ...chartDefaults.scales,
+      y: { ...chartDefaults.scales.y, min: 0.955, max: 1.0 } } }
+  });
+
+  // Fashion Accuracy
+  new Chart(document.getElementById('chartFashionAcc'), {
+    type: 'line',
+    data: {
+      labels: epochLabels,
+      datasets: [
+        { label: 'Entrenamiento', data: [0.8358,0.8896,0.9066,0.9173,0.9262],
+          borderColor: '#2980b9', backgroundColor: 'rgba(41,128,185,0.08)', tension: 0.4, pointRadius: 5 },
+        { label: 'Validación',    data: [0.8729,0.8902,0.9002,0.9058,0.9103],
+          borderColor: '#e67e22', backgroundColor: 'rgba(230,126,34,0.08)', tension: 0.4, pointRadius: 5 }
+      ]
+    },
+    options: { ...chartDefaults, scales: { ...chartDefaults.scales,
+      y: { ...chartDefaults.scales.y, min: 0.82, max: 0.94 } } }
+  });
+
+  // MNIST Loss
+  new Chart(document.getElementById('chartMnistLoss'), {
+    type: 'line',
+    data: {
+      labels: epochLabels,
+      datasets: [
+        { label: 'Entrenamiento', data: [0.1304,0.0431,0.0289,0.0209,0.0159],
+          borderColor: '#c0392b', backgroundColor: 'rgba(192,57,43,0.08)', tension: 0.4, pointRadius: 5 },
+        { label: 'Validación',    data: [0.0544,0.0315,0.0374,0.0362,0.0286],
+          borderColor: '#8e44ad', backgroundColor: 'rgba(142,68,173,0.08)', tension: 0.4, pointRadius: 5 }
+      ]
+    },
+    options: chartDefaults
+  });
+
+  // Fashion Loss
+  new Chart(document.getElementById('chartFashionLoss'), {
+    type: 'line',
+    data: {
+      labels: epochLabels,
+      datasets: [
+        { label: 'Entrenamiento', data: [0.4509,0.3008,0.2550,0.2221,0.1952],
+          borderColor: '#c0392b', backgroundColor: 'rgba(192,57,43,0.08)', tension: 0.4, pointRadius: 5 },
+        { label: 'Validación',    data: [0.3549,0.3044,0.2755,0.2597,0.2523],
+          borderColor: '#8e44ad', backgroundColor: 'rgba(142,68,173,0.08)', tension: 0.4, pointRadius: 5 }
+      ]
+    },
+    options: chartDefaults
+  });
+});
+
+// ── ANIMATED ACCURACY COUNTERS ──
+function animateValue(el, target, suffix='%', duration=1500) {
+  let start = null;
+  const step = ts => {
+    if(!start) start = ts;
+    const progress = Math.min((ts-start)/duration, 1);
+    const val = (progress * target).toFixed(1);
+    el.textContent = val + suffix;
+    if(progress<1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
+// ── INTERSECTION OBSERVER for reveal + bar animations ──
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if(entry.isIntersecting) {
+      entry.target.classList.add('visible');
+      if(entry.target.classList.contains('results-grid')) {
+        setTimeout(() => {
+          document.getElementById('bar-mnist').style.width='99%';
+          document.getElementById('bar-fashion').style.width='91%';
+          animateValue(document.getElementById('acc-mnist'), 99.0);
+          animateValue(document.getElementById('acc-fashion'), 91.03);
+        }, 300);
+      }
+    }
+  });
+}, { threshold: 0.15 });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+</script>
+</body>
+</html>
